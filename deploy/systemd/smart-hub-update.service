@@ -1,0 +1,24 @@
+[Unit]
+Description=Check GitHub and safely update Smart Hub
+After=network-online.target
+Wants=network-online.target
+ConditionPathIsDirectory=/opt/smart-hub/.git
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+EnvironmentFile=/etc/smart-hub/updater.env
+ExecStart=/usr/local/sbin/smart-hub-update
+Nice=10
+IOSchedulingClass=idle
+UMask=0022
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only
+ProtectSystem=full
+ReadWritePaths=/opt/smart-hub /var/lib/smart-hub /usr/local/sbin
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true

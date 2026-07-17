@@ -1,0 +1,13 @@
+{
+  "name": "Smart Hub",
+  "short_name": "Smart Hub",
+  "description": "Local-first home dashboard and Home Assistant companion",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08111f",
+  "theme_color": "#08111f",
+  "orientation": "any",
+  "icons": [
+    {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

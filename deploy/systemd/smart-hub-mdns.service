@@ -1,0 +1,23 @@
+[Unit]
+Description=Publish smart-hub.local with mDNS
+After=network-online.target avahi-daemon.service smart-hub.service
+Wants=network-online.target avahi-daemon.service
+
+[Service]
+Type=simple
+User=smart-hub
+Group=smart-hub
+ExecStart=/usr/bin/python3 /opt/smart-hub/deploy/mdns/publish_mdns.py --port 8080
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

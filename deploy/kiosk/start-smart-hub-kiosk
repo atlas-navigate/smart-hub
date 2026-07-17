@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+
+set -u
+
+browser="$(command -v chromium || command -v chromium-browser || true)"
+if [[ -z "$browser" ]]; then
+  printf 'Smart Hub kiosk: Chromium is not installed\n' >&2
+  exit 1
+fi
+
+if command -v xset >/dev/null 2>&1; then
+  xset s off >/dev/null 2>&1 || true
+  xset -dpms >/dev/null 2>&1 || true
+  xset s noblank >/dev/null 2>&1 || true
+fi
+
+for _attempt in $(seq 1 60); do
+  if curl --noproxy '*' --fail --silent http://127.0.0.1:8080/api/health >/dev/null; then
+    break
+  fi
+  sleep 1
+done
+
+exec "$browser" \
+  --kiosk \
+  --noerrdialogs \
+  --disable-infobars \
+  --autoplay-policy=no-user-gesture-required \
+  http://127.0.0.1:8080

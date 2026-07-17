@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#08111f" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Smart Hub</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="ambient ambient-one"></div>
+    <div class="ambient ambient-two"></div>
+
+    <div id="app" class="app-shell">
+      <header class="topbar">
+        <div class="brand-block">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32"><path d="M7 18.5 16 10l9 8.5v8a2 2 0 0 1-2 2h-4.5v-7h-5v7H9a2 2 0 0 1-2-2z"/><path d="M4 16 16 4.8 28 16"/></svg>
+          </div>
+          <div>
+            <p class="eyebrow">SMART DISPLAY</p>
+            <h1 id="hub-name">Home Hub</h1>
+          </div>
+          <span id="connection-pill" class="connection-pill" title="Hub connection">
+            <i></i><span>Connecting</span>
+          </span>
+        </div>
+
+        <button id="clock-button" class="clock-block bare-button" type="button" aria-label="Open calendar">
+          <strong id="clock">--:--</strong>
+          <span id="clock-seconds">:--</span>
+        </button>
+
+        <div class="date-actions">
+          <button id="date-button" class="date-block bare-button" type="button" aria-label="Open calendar">
+            <strong id="date-primary">—</strong>
+            <span id="date-secondary">—</span>
+          </button>
+          <button id="refresh-button" class="icon-button" type="button" aria-label="Refresh dashboard" title="Refresh">
+            <svg viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5"/><path d="M6.1 9A7 7 0 0 1 18.5 7.5L20 11M4 13l1.5 3.5A7 7 0 0 0 18 15"/></svg>
+          </button>
+          <button id="settings-button" class="icon-button" type="button" aria-label="Open settings" title="Settings">
+            <svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.09a2 2 0 0 1 1 1.73v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.51a2 2 0 0 1 1-1.73l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="dashboard" aria-live="polite">
+        <section class="card weather-card" data-module="weather" aria-labelledby="weather-title">
+          <div class="card-heading">
+            <div>
+              <p class="kicker">RIGHT NOW</p>
+              <h2 id="weather-title"><span id="weather-location">Weather</span></h2>
+            </div>
+            <span id="weather-updated" class="updated-label"></span>
+          </div>
+          <div id="weather-content" class="weather-content skeleton-wrap">
+            <div class="skeleton weather-skeleton"></div>
+          </div>
+          <div id="forecast-row" class="forecast-row"></div>
+          <p class="attribution" id="weather-attribution"></p>
+        </section>
+
+        <section class="card calendar-card" data-module="calendar" aria-labelledby="agenda-title">
+          <div class="card-heading">
+            <div>
+              <p class="kicker">YOUR DAY</p>
+              <h2 id="agenda-title">Calendar</h2>
+            </div>
+            <button id="open-calendar" class="text-button" type="button">Full month</button>
+          </div>
+          <div id="week-strip" class="week-strip"></div>
+          <div id="agenda-list" class="agenda-list">
+            <div class="skeleton list-skeleton"></div>
+            <div class="skeleton list-skeleton short"></div>
+          </div>
+        </section>
+
+        <section class="card tasks-card" data-module="tasks" aria-labelledby="tasks-title">
+          <div class="card-heading">
+            <div>
+              <p class="kicker">COMING UP</p>
+              <h2 id="tasks-title">Timers & schedules</h2>
+            </div>
+            <button class="round-add" data-open-task="timer" type="button" aria-label="Add timer">+</button>
+          </div>
+          <div id="task-list" class="task-list">
+            <div class="empty-state compact"><span class="empty-icon">◷</span><p>No active items</p></div>
+          </div>
+        </section>
+
+        <section class="card news-card" data-module="news" aria-labelledby="news-title">
+          <div class="card-heading">
+            <div>
+              <p class="kicker">LATEST</p>
+              <h2 id="news-title">Headlines</h2>
+            </div>
+            <button class="listen-button" data-hub-query="What are the news headlines?" type="button">
+              <svg viewBox="0 0 24 24"><path d="M12 3v18M8 8v8M4 10v4M16 6v12M20 9v6"/></svg>
+              Brief me
+            </button>
+          </div>
+          <div id="news-list" class="news-list">
+            <div class="skeleton headline-skeleton"></div>
+            <div class="skeleton headline-skeleton"></div>
+            <div class="skeleton headline-skeleton"></div>
+          </div>
+          <p class="attribution" id="news-errors"></p>
+        </section>
+
+        <section class="card sports-card" data-module="sports" aria-labelledby="sports-title">
+          <div class="card-heading">
+            <div>
+              <p class="kicker">FOLLOWING</p>
+              <h2 id="sports-title">Scores</h2>
+            </div>
+            <button class="listen-button icon-only-mobile" data-hub-query="What are the sports scores?" type="button">
+              <svg viewBox="0 0 24 24"><path d="M12 3v18M8 8v8M4 10v4M16 6v12M20 9v6"/></svg>
+              Ask
+            </button>
+          </div>
+          <div id="sports-list" class="sports-list">
+            <div class="empty-state"><span class="empty-icon">◇</span><p>Add favorite teams in Settings</p></div>
+          </div>
+          <p id="sports-attribution" class="attribution"></p>
+        </section>
+
+        <section class="card market-card" data-module="market" aria-labelledby="market-title">
+          <div class="card-heading">
+            <div>
+              <p class="kicker">MARKETS</p>
+              <h2 id="market-title">Stocks</h2>
+            </div>
+            <button class="listen-button icon-only-mobile" data-hub-query="What are my stock prices?" type="button">
+              <svg viewBox="0 0 24 24"><path d="M12 3v18M8 8v8M4 10v4M16 6v12M20 9v6"/></svg>
+              Ask
+            </button>
+          </div>
+          <div id="market-list" class="market-list">
+            <div class="skeleton list-skeleton"></div>
+            <div class="skeleton list-skeleton short"></div>
+          </div>
+          <p id="market-attribution" class="attribution"></p>
+        </section>
+
+        <section class="card productivity-card" data-module="productivity" aria-labelledby="productivity-title">
+          <div class="card-heading">
+            <div>
+              <p class="kicker">PROGRESS</p>
+              <h2 id="productivity-title">Productivity</h2>
+            </div>
+            <button id="add-todo-button" class="round-add" type="button" aria-label="Add to-do">+</button>
+          </div>
+          <div class="productivity-summary">
+            <strong id="productivity-percent">0%</strong>
+            <div>
+              <span id="productivity-count">No to-dos yet</span>
+              <div class="overall-progress-track" role="progressbar" aria-label="Overall to-do completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="productivity-progress-bar"></i></div>
+            </div>
+          </div>
+          <div id="todo-list" class="todo-list">
+            <div class="empty-state compact"><span class="empty-icon">✓</span><p>Add your first assigned to-do</p></div>
+          </div>
+        </section>
+      </main>
+
+      <nav class="quick-dock" aria-label="Quick actions">
+        <button data-open-task="timer" type="button">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>
+          <span>Timer</span>
+        </button>
+        <button data-open-task="alarm" type="button">
+          <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4"/></svg>
+          <span>Alarm</span>
+        </button>
+        <button data-open-task="reminder" type="button">
+          <svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 9h8M8 13h6"/></svg>
+          <span>Reminder</span>
+        </button>
+        <button data-open-task="automation" type="button">
+          <svg viewBox="0 0 24 24"><path d="m13 2-8 12h7l-1 8 8-12h-7z"/></svg>
+          <span>Schedule</span>
+        </button>
+        <button id="assist-button" class="assist-dock-button" type="button">
+          <span class="assist-orb"><i></i></span>
+          <span>Ask Assist</span>
+        </button>
+      </nav>
+    </div>
+
+    <dialog id="task-dialog" class="modal task-modal">
+      <form id="task-form" method="dialog">
+        <header class="modal-header">
+          <div>
+            <p class="kicker">NEW HUB ITEM</p>
+            <h2 id="task-dialog-title">Add timer</h2>
+          </div>
+          <button class="close-button" data-close-dialog="task-dialog" type="button" aria-label="Close">×</button>
+        </header>
+
+        <div class="segmented" role="radiogroup" aria-label="Item type">
+          <label><input type="radio" name="kind" value="timer" checked /><span>Timer</span></label>
+          <label><input type="radio" name="kind" value="alarm" /><span>Alarm</span></label>
+          <label><input type="radio" name="kind" value="reminder" /><span>Reminder</span></label>
+          <label><input type="radio" name="kind" value="automation" /><span>Schedule</span></label>
+        </div>
+
+        <div class="form-grid">
+          <label class="field full-field">
+            <span>Name</span>
+            <input id="task-title" name="title" placeholder="Tea is ready" required maxlength="120" />
+          </label>
+
+          <div id="timer-fields" class="duration-fields full-field">
+            <label class="field"><span>Hours</span><input name="hours" type="number" inputmode="numeric" min="0" max="168" value="0" /></label>
+            <label class="field"><span>Minutes</span><input name="minutes" type="number" inputmode="numeric" min="0" max="59" value="10" /></label>
+            <label class="field"><span>Seconds</span><input name="seconds" type="number" inputmode="numeric" min="0" max="59" value="0" /></label>
+          </div>
+
+          <label id="due-field" class="field full-field hidden">
+            <span>Date and time</span>
+            <input id="task-due-at" name="due_at" type="datetime-local" />
+          </label>
+
+          <label id="repeat-field" class="field">
+            <span>Repeat</span>
+            <select name="frequency">
+              <option value="none">Does not repeat</option>
+              <option value="daily">Every day</option>
+              <option value="weekdays">Selected days</option>
+              <option value="weekly">Every week</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>When it runs</span>
+            <select id="action-type" name="action_type">
+              <option value="local">Alert on this display</option>
+              <option value="notification">Notify phones</option>
+              <option value="home_assistant_service">Run Home Assistant action</option>
+            </select>
+          </label>
+
+          <div id="weekday-picker" class="weekday-picker full-field hidden" aria-label="Repeat days">
+            <label><input type="checkbox" name="weekday" value="0" /><span>M</span></label>
+            <label><input type="checkbox" name="weekday" value="1" /><span>T</span></label>
+            <label><input type="checkbox" name="weekday" value="2" /><span>W</span></label>
+            <label><input type="checkbox" name="weekday" value="3" /><span>T</span></label>
+            <label><input type="checkbox" name="weekday" value="4" /><span>F</span></label>
+            <label><input type="checkbox" name="weekday" value="5" /><span>S</span></label>
+            <label><input type="checkbox" name="weekday" value="6" /><span>S</span></label>
+          </div>
+
+          <label id="message-field" class="field full-field">
+            <span>Message <small>optional</small></span>
+            <input name="message" placeholder="What should the alert say?" maxlength="500" />
+          </label>
+
+          <div id="ha-action-fields" class="ha-action-fields full-field hidden">
+            <label class="field">
+              <span>HA action</span>
+              <input name="service" placeholder="light.turn_on" />
+            </label>
+            <label class="field">
+              <span>Entity ID</span>
+              <input name="entity_id" placeholder="light.living_room" />
+            </label>
+            <label class="field full-field">
+              <span>Additional data <small>JSON</small></span>
+              <textarea name="action_data" rows="3" placeholder='{"brightness_pct": 50}'></textarea>
+            </label>
+          </div>
+        </div>
+
+        <p id="task-form-error" class="form-error" role="alert"></p>
+        <footer class="modal-actions">
+          <button class="secondary-button" data-close-dialog="task-dialog" type="button">Cancel</button>
+          <button id="save-task-button" class="primary-button" type="button">Create</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog id="todo-dialog" class="modal todo-modal">
+      <form id="todo-form" method="dialog">
+        <input name="id" type="hidden" />
+        <header class="modal-header">
+          <div>
+            <p class="kicker">PRODUCTIVITY</p>
+            <h2 id="todo-dialog-title">Add to-do</h2>
+          </div>
+          <button class="close-button" data-close-dialog="todo-dialog" type="button" aria-label="Close">×</button>
+        </header>
+
+        <div class="form-grid">
+          <label class="field full-field">
+            <span>What needs to get done?</span>
+            <input name="title" placeholder="Finish the project brief" required maxlength="160" />
+          </label>
+          <label class="field">
+            <span>Assigned to <small>optional</small></span>
+            <input name="assignee" list="todo-assignee-options" placeholder="Alex" maxlength="80" />
+            <datalist id="todo-assignee-options"></datalist>
+          </label>
+          <label class="field">
+            <span>Due date <small>optional</small></span>
+            <input name="due_on" type="date" />
+          </label>
+          <label class="field full-field progress-field">
+            <span>Completion <output id="todo-progress-output" for="todo-progress">0%</output></span>
+            <input id="todo-progress" name="progress" type="range" min="0" max="100" step="5" value="0" />
+          </label>
+          <label class="field full-field">
+            <span>Notes <small>optional</small></span>
+            <textarea name="notes" rows="3" maxlength="1000" placeholder="Add context or next steps"></textarea>
+          </label>
+        </div>
+
+        <p id="todo-form-error" class="form-error" role="alert"></p>
+        <footer class="modal-actions todo-modal-actions">
+          <button id="delete-todo-button" class="danger-button hidden" type="button">Delete</button>
+          <button class="secondary-button" data-close-dialog="todo-dialog" type="button">Cancel</button>
+          <button id="save-todo-button" class="primary-button" type="button">Add to-do</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog id="settings-dialog" class="modal settings-modal">
+      <form id="settings-form" method="dialog">
+        <aside class="settings-sidebar">
+          <div class="settings-title-row">
+            <div class="brand-mark small" aria-hidden="true">
+              <svg viewBox="0 0 32 32"><path d="M7 18.5 16 10l9 8.5v8a2 2 0 0 1-2 2h-4.5v-7h-5v7H9a2 2 0 0 1-2-2z"/><path d="M4 16 16 4.8 28 16"/></svg>
+            </div>
+            <div><p class="kicker">SMART HUB</p><h2>Settings</h2></div>
+          </div>
+          <nav class="settings-nav" aria-label="Settings sections">
+            <button class="active" data-settings-tab="general" type="button"><span>⌂</span>General</button>
+            <button data-settings-tab="home-assistant" type="button"><span>⌁</span>Home Assistant</button>
+            <button data-settings-tab="news" type="button"><span>≡</span>News feeds</button>
+            <button data-settings-tab="sports" type="button"><span>◇</span>Sports</button>
+            <button data-settings-tab="market" type="button"><span>↗</span>Stocks</button>
+            <button data-settings-tab="layout" type="button"><span>▦</span>Layout</button>
+            <button data-settings-tab="display" type="button"><span>◐</span>Display</button>
+            <button data-settings-tab="software" type="button"><span>↻</span>Software</button>
+            <button data-settings-tab="about" type="button"><span>i</span>About</button>
+          </nav>
+          <p class="settings-version">Smart Hub <span id="settings-version">0.1.0</span></p>
+        </aside>
+
+        <div class="settings-main">
+          <header class="modal-header settings-header">
+            <div><p class="kicker">CONFIGURATION</p><h2 id="settings-section-title">General</h2></div>
+            <button class="close-button" data-close-dialog="settings-dialog" type="button" aria-label="Close">×</button>
+          </header>
+
+          <div class="settings-scroll">
+            <section class="settings-panel active" data-settings-panel="general">
+              <div class="section-intro"><h3>Make it yours</h3><p>This information controls the clock, weather location, and how times are shown across the hub.</p></div>
+              <div class="settings-form-grid">
+                <label class="field full-field"><span>Hub name</span><input name="hub_name" required maxlength="60" /></label>
+                <label class="field"><span>Timezone</span><input name="timezone" list="timezone-options" placeholder="America/New_York" required /></label>
+                <label class="field"><span>Clock</span><select name="clock_format"><option value="12">12 hour</option><option value="24">24 hour</option></select></label>
+                <div class="location-search-row full-field">
+                  <label class="field"><span>Find city or ZIP code</span><input id="location-search-input" placeholder="Cary, NC or 27513" autocomplete="postal-code" /></label>
+                  <button id="location-search-button" class="secondary-button" type="button">Search</button>
+                </div>
+                <div id="location-search-results" class="location-search-results full-field" aria-live="polite"></div>
+                <label class="field full-field"><span>Weather location label</span><input name="location_name" placeholder="New York" /></label>
+                <label class="field"><span>Latitude</span><input name="latitude" type="number" step="0.0001" min="-90" max="90" /></label>
+                <label class="field"><span>Longitude</span><input name="longitude" type="number" step="0.0001" min="-180" max="180" /></label>
+                <label class="field"><span>Units</span><select name="unit_system"><option value="imperial">Imperial (°F, mph)</option><option value="metric">Metric (°C, km/h)</option></select></label>
+                <div class="field button-field"><span>Device GPS <small>requires HTTPS outside this device</small></span><button id="use-location-button" class="secondary-button" type="button">Use device GPS</button></div>
+              </div>
+              <datalist id="timezone-options">
+                <option value="America/New_York"></option><option value="America/Chicago"></option><option value="America/Denver"></option><option value="America/Los_Angeles"></option><option value="America/Phoenix"></option><option value="America/Anchorage"></option><option value="Pacific/Honolulu"></option><option value="Europe/London"></option><option value="Europe/Paris"></option><option value="Asia/Tokyo"></option><option value="Australia/Sydney"></option><option value="UTC"></option>
+              </datalist>
+            </section>
+
+            <section class="settings-panel" data-settings-panel="home-assistant">
+              <div class="section-intro"><h3>Your integration bridge</h3><p>Home Assistant supplies Google and Apple calendars, phone notifications, device actions, and Voice Preview Edition connectivity.</p></div>
+              <div class="info-banner"><strong>Token stays local.</strong><span>It is stored only in the hub's SQLite database and is never returned to the browser after saving.</span></div>
+              <div class="settings-form-grid">
+                <label class="field full-field"><span>Home Assistant URL</span><input name="ha_url" placeholder="http://homeassistant.local:8123" /></label>
+                <label class="field full-field"><span>Long-lived access token</span><input name="ha_token" type="password" autocomplete="new-password" placeholder="Paste a new token to replace the saved one" /></label>
+              </div>
+              <div class="connection-actions">
+                <button id="ha-test-button" class="secondary-button" type="button">Save & test connection</button>
+                <button id="ha-discover-button" class="secondary-button" type="button">Discover entities</button>
+                <button id="ha-notification-button" class="secondary-button" type="button">Test phone alert</button>
+                <button id="ha-sync-button" class="secondary-button" type="button">Sync app modules</button>
+                <span id="ha-test-result" class="inline-result"></span>
+              </div>
+              <hr />
+              <div class="settings-form-grid">
+                <label class="field full-field"><span>Calendar entity IDs <small>comma separated</small></span><textarea name="calendar_entities" rows="3" placeholder="calendar.personal, calendar.family"></textarea><small class="help-text">Configure Google Calendar and CalDAV/iCloud in Home Assistant first.</small></label>
+                <div id="discovered-calendars" class="discovery-list full-field"></div>
+                <label class="field full-field"><span>Phone notification actions <small>comma separated</small></span><textarea name="notify_services" rows="3" placeholder="notify.mobile_app_your_phone"></textarea></label>
+                <div id="discovered-notify" class="discovery-list full-field"></div>
+                <label class="toggle-field full-field"><span><strong>Publish app module entities</strong><small>Expose every dashboard module to the Home Assistant web UI and mobile app.</small></span><input name="sync_dashboard_sensors" type="checkbox" /><i></i></label>
+              </div>
+            </section>
+
+            <section class="settings-panel" data-settings-panel="news">
+              <div class="section-intro"><h3>Headline sources</h3><p>Add any standard RSS or Atom feed. The hub fetches and merges them locally.</p></div>
+              <label class="field narrow-field"><span>Headlines shown</span><input name="headline_limit" type="number" min="1" max="30" /></label>
+              <div id="feed-editor" class="editor-list"></div>
+              <button id="add-feed-button" class="secondary-button add-row-button" type="button">+ Add feed</button>
+            </section>
+
+            <section class="settings-panel" data-settings-panel="sports">
+              <div class="section-intro"><h3>Your sports</h3><p>Search and follow pro teams or individual NCAA Division I basketball teams.</p></div>
+              <h4 class="subheading first-subheading">College basketball</h4>
+              <div class="college-league-options">
+                <label class="toggle-field"><span><strong>Men's Division I</strong><small>Recent and current NCAA scoreboard</small></span><input name="ncaa_mens_d1" type="checkbox" /><i></i></label>
+                <label class="toggle-field"><span><strong>Women's Division I</strong><small>Recent and current NCAA scoreboard</small></span><input name="ncaa_womens_d1" type="checkbox" /><i></i></label>
+              </div>
+              <h4 class="subheading">Favorite teams</h4>
+              <label class="field full-field"><span>TheSportsDB API key <small>used for pro teams; leave blank to keep saved key</small></span><input name="sports_api_key" type="password" placeholder="Free key is 123" /></label>
+              <div class="team-search-row">
+                <label class="field"><span>Find a pro or NCAA team</span><input id="team-search-input" placeholder="James Madison or Dallas Cowboys" /></label>
+                <button id="team-search-button" class="secondary-button" type="button">Search</button>
+              </div>
+              <div id="team-search-results" class="team-search-results"></div>
+              <h4 class="subheading">Following</h4>
+              <div id="selected-teams" class="selected-teams"></div>
+            </section>
+
+            <section class="settings-panel" data-settings-panel="market">
+              <div class="section-intro"><h3>Stock tracker</h3><p>Show up to six ticker symbols with their latest price and daily change.</p></div>
+              <div class="info-banner"><strong>AAPL works immediately.</strong><span>Add a free Twelve Data API key to track other symbols. Quotes may be delayed depending on your data plan.</span></div>
+              <div class="settings-form-grid">
+                <label class="field full-field"><span>Twelve Data API key <small>leave blank to keep saved key</small></span><input name="market_api_key" type="password" autocomplete="new-password" placeholder="Optional for the AAPL demo quote" /></label>
+                <label class="field full-field"><span>Symbols <small>comma separated, maximum 6</small></span><input name="market_symbols" placeholder="AAPL, MSFT, NVDA" maxlength="160" /></label>
+              </div>
+              <p class="settings-note">You can obtain a key from <a href="https://twelvedata.com/pricing" target="_blank" rel="noreferrer">Twelve Data</a>. It is stored only in this hub's local database. Some indexes are unavailable; for example, use DIA if you want an ETF that tracks the Dow.</p>
+            </section>
+
+            <section class="settings-panel" data-settings-panel="layout">
+              <div class="section-intro"><h3>Dashboard modules</h3><p>Choose what appears on this display, set each module's width, and arrange the order. Hidden modules remain available to Home Assistant.</p></div>
+              <div class="info-banner"><strong>12-column grid.</strong><span>Widths on each row add up to 12. Modules automatically wrap when they need another row.</span></div>
+              <div id="module-layout-editor" class="module-layout-editor"></div>
+              <button id="reset-layout-button" class="secondary-button add-row-button" type="button">Reset default layout</button>
+            </section>
+
+            <section class="settings-panel" data-settings-panel="display">
+              <div class="section-intro"><h3>Screen & appearance</h3><p>Choose a dashboard palette and a quiet overnight display mode.</p></div>
+              <div class="settings-form-grid">
+                <label class="field"><span>Theme</span><select name="theme"><option value="midnight">Midnight</option><option value="slate">Slate</option><option value="light">Daylight</option></select></label>
+                <label class="field color-field"><span>Accent</span><input name="accent" type="color" /></label>
+                <label class="field"><span>Data refresh</span><select name="refresh_seconds"><option value="60">Every minute</option><option value="300">Every 5 minutes</option><option value="600">Every 10 minutes</option><option value="1800">Every 30 minutes</option></select></label>
+                <div></div>
+                <label class="toggle-field full-field"><span><strong>Dim overnight</strong><small>Reduce brightness without turning the display off.</small></span><input name="dim_enabled" type="checkbox" /><i></i></label>
+                <label class="field"><span>Dim at</span><input name="dim_start" type="time" /></label>
+                <label class="field"><span>Wake at</span><input name="dim_end" type="time" /></label>
+              </div>
+            </section>
+
+            <section class="settings-panel" data-settings-panel="software">
+              <div class="section-intro"><h3>Software updates</h3><p>The Raspberry Pi checks the trusted GitHub repository every 15 minutes. A release is installed only when it is a fast-forward update and the service passes its health check.</p></div>
+              <div class="software-update-card">
+                <div class="software-update-heading">
+                  <span id="software-status-dot" class="software-status-dot"></span>
+                  <div><strong id="software-status-title">Checking updater…</strong><p id="software-status-message">Loading software status</p></div>
+                </div>
+                <dl class="software-update-details">
+                  <div><dt>Installed release</dt><dd id="software-current-commit">—</dd></div>
+                  <div><dt>Last checked</dt><dd id="software-last-checked">Never</dd></div>
+                  <div><dt>Automatic checks</dt><dd>Every 15 minutes</dd></div>
+                  <div><dt>Update source</dt><dd>atlas-navigate/smart-hub</dd></div>
+                </dl>
+                <div class="connection-actions">
+                  <button id="software-update-button" class="primary-button" type="button">Check for updates now</button>
+                  <span id="software-update-result" class="inline-result" aria-live="polite"></span>
+                </div>
+              </div>
+              <div class="info-banner software-safety-note"><strong>Automatic rollback.</strong><span>If an update cannot install or the restarted hub does not become healthy, the previous Git revision is restored.</span></div>
+            </section>
+
+            <section class="settings-panel" data-settings-panel="about">
+              <div class="section-intro"><h3>Built for the home</h3><p>A local-first dashboard designed for the Raspberry Pi 5 and developed on NVIDIA Jetson.</p></div>
+              <div class="about-grid">
+                <article><span>◉</span><div><strong>Local data</strong><p>Settings, to-dos, timers, alarms, and schedules live in SQLite on this device.</p></div></article>
+                <article><span>⌁</span><div><strong>One bridge</strong><p>Home Assistant handles account integrations and secure mobile delivery.</p></div></article>
+                <article><span>↻</span><div><strong>Resilient cache</strong><p>Previously loaded provider data remains visible through short outages.</p></div></article>
+                <article><span>◷</span><div><strong>Persistent schedules</strong><p>Tasks survive restarts and recurring times account for local timezone changes.</p></div></article>
+              </div>
+              <div class="diagnostic-card"><span id="about-health-dot"></span><div><strong>Hub service</strong><p id="about-health">Checking…</p></div></div>
+            </section>
+          </div>
+
+          <p id="settings-error" class="form-error settings-error" role="alert"></p>
+          <footer class="modal-actions settings-actions">
+            <button class="secondary-button" data-close-dialog="settings-dialog" type="button">Close</button>
+            <button id="save-settings-button" class="primary-button" type="button">Save changes</button>
+          </footer>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="calendar-dialog" class="modal calendar-modal">
+      <div class="modal-header">
+        <div><p class="kicker">CALENDAR</p><h2 id="month-title">Month</h2></div>
+        <div class="month-controls">
+          <button id="previous-month" class="icon-button" type="button" aria-label="Previous month">‹</button>
+          <button id="today-month" class="text-button" type="button">Today</button>
+          <button id="next-month" class="icon-button" type="button" aria-label="Next month">›</button>
+          <button class="close-button" data-close-dialog="calendar-dialog" type="button" aria-label="Close">×</button>
+        </div>
+      </div>
+      <div class="calendar-modal-body">
+        <div id="month-grid" class="month-grid"></div>
+        <aside class="month-agenda"><h3 id="selected-day-title">Selected day</h3><div id="selected-day-events"></div></aside>
+      </div>
+    </dialog>
+
+    <dialog id="assist-dialog" class="modal assist-modal">
+      <button class="close-button assist-close" data-close-dialog="assist-dialog" type="button" aria-label="Close">×</button>
+      <div class="large-assist-orb"><i></i><b></b><em></em></div>
+      <p class="kicker">HOME ASSISTANT</p>
+      <h2>What can I help with?</h2>
+      <p class="assist-description">Send a text command to your Home Assistant conversation pipeline, or ask for a briefing using the exact data on this screen.</p>
+      <form id="assist-form" class="assist-form">
+        <input id="assist-query" placeholder="Turn off the kitchen lights" autocomplete="off" />
+        <button class="primary-button" type="submit">Ask</button>
+      </form>
+      <div class="suggestion-chips">
+        <button data-hub-query="What are the news headlines?" type="button">Top headlines</button>
+        <button data-hub-query="What's the weather?" type="button">Weather</button>
+        <button data-hub-query="What are the sports scores?" type="button">Scores</button>
+        <button data-hub-query="What's on my calendar?" type="button">Calendar</button>
+      </div>
+      <div id="assist-response" class="assist-response" aria-live="polite"></div>
+    </dialog>
+
+    <div id="alarm-overlay" class="alarm-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="alarm-title">
+      <div class="alarm-pulse"><i></i></div>
+      <p id="alarm-kind" class="kicker">ALARM</p>
+      <h2 id="alarm-title">Time's up</h2>
+      <p id="alarm-message"></p>
+      <strong id="alarm-time"></strong>
+      <button id="dismiss-alarm" class="primary-button" type="button">Dismiss</button>
+    </div>
+
+    <div id="toast-region" class="toast-region" aria-live="polite"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

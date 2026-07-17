@@ -1,0 +1,115 @@
+language: "en"
+intents:
+  SmartHubNews:
+    data:
+      - sentences:
+          - "what are [the] hub (news|headlines)"
+          - "read [me] [the] hub (news|headlines)"
+          - "tell me [the] hub (news|headlines)"
+
+  SmartHubWeather:
+    data:
+      - sentences:
+          - "what is [the] hub weather [report]"
+          - "what does [the] hub say [about] [the] weather"
+
+  SmartHubSports:
+    data:
+      - sentences:
+          - "what are [my] hub [sports] scores"
+          - "give me [my] hub [sports] scores"
+          - "how are my hub teams doing"
+
+  SmartHubMarket:
+    data:
+      - sentences:
+          - "what are my hub stock prices"
+          - "give me [the] hub market update"
+          - "how are my hub stocks doing"
+
+  SmartHubCalendar:
+    data:
+      - sentences:
+          - "what is on my hub calendar"
+          - "what does [the] hub have on [the] calendar"
+          - "read my hub calendar"
+
+  SmartHubTasks:
+    data:
+      - sentences:
+          - "what hub (timers|alarms|reminders) are active"
+          - "what are my hub (timers|alarms|reminders)"
+          - "read my hub tasks"
+
+  SmartHubProductivity:
+    data:
+      - sentences:
+          - "what is on my hub todo list"
+          - "what is on my hub to do list"
+          - "how complete is my hub todo list"
+          - "give me [the] hub productivity update"
+
+  SmartHubAssigneeTodos:
+    data:
+      - sentences:
+          - "what is {assignee} working on [on] [the] hub"
+          - "what hub todos are assigned to {assignee}"
+          - "what hub to dos are assigned to {assignee}"
+
+  SmartHubAddTodo:
+    data:
+      - sentences:
+          - "add {todo} to [the] hub todo list"
+          - "add {todo} to [the] hub to do list"
+
+  SmartHubAddAssignedTodo:
+    data:
+      - sentences:
+          - "add {todo} to [the] hub todo list for {assignee}"
+          - "add {todo} to [the] hub to do list for {assignee}"
+
+  SmartHubUpdateTodo:
+    data:
+      - sentences:
+          - "set [the] hub todo {todo} to {progress} percent [complete]"
+          - "set [the] hub to do {todo} to {progress} percent [complete]"
+
+  SmartHubCompleteTodo:
+    data:
+      - sentences:
+          - "mark [the] hub todo {todo} [as] (done|complete)"
+          - "mark [the] hub to do {todo} [as] (done|complete)"
+
+  SmartHubAssignTodo:
+    data:
+      - sentences:
+          - "assign [the] hub todo {todo} to {assignee}"
+          - "assign [the] hub to do {todo} to {assignee}"
+
+  SmartHubSetTimer:
+    data:
+      - sentences:
+          - "set [a] hub timer for {minutes} minute[s]"
+          - "start [a] {minutes} minute hub timer"
+
+  SmartHubSetReminder:
+    data:
+      - sentences:
+          - "remind me [on] [the] hub in {minutes} minute[s] to {reminder}"
+          - "set [a] hub reminder for {minutes} minute[s] [from now] [to] {reminder}"
+
+lists:
+  minutes:
+    range:
+      from: 1
+      to: 1440
+  reminder:
+    wildcard: true
+  todo:
+    wildcard: true
+  assignee:
+    wildcard: true
+  progress:
+    range:
+      from: 0
+      to: 100

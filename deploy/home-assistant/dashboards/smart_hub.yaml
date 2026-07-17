@@ -1,0 +1,114 @@
+title: Smart Hub
+views:
+  - title: Smart Hub
+    path: smart-hub
+    icon: mdi:view-dashboard
+    cards:
+      - type: button
+        name: Open full Smart Hub
+        icon: mdi:monitor-dashboard
+        entity: sensor.smart_hub_status
+        show_state: true
+        tap_action:
+          action: url
+          url_path: http://smart-hub.local:8080
+
+      - type: entities
+        title: Module status
+        show_header_toggle: false
+        entities:
+          - sensor.smart_hub_weather
+          - sensor.smart_hub_calendar
+          - sensor.smart_hub_tasks
+          - sensor.smart_hub_headlines
+          - sensor.smart_hub_sports
+          - sensor.smart_hub_market
+          - sensor.smart_hub_productivity
+
+      - type: markdown
+        title: Weather
+        content: |
+          {% set current = state_attr('sensor.smart_hub_weather', 'current') or {} %}
+          {% set location = state_attr('sensor.smart_hub_weather', 'location') or 'Home' %}
+          ## {{ states('sensor.smart_hub_weather') }}{{ state_attr('sensor.smart_hub_weather', 'unit_of_measurement') or '°' }}
+          **{{ location }}** — {{ current.get('condition', 'Weather unavailable') }}
+
+          Feels like {{ current.get('feels_like', '—') }}° ·
+          Humidity {{ current.get('humidity', '—') }}% ·
+          Wind {{ current.get('wind_speed', '—') }}
+
+      - type: markdown
+        title: Calendar
+        content: |
+          {% set items = state_attr('sensor.smart_hub_calendar', 'events') or [] %}
+          {% if items %}
+          {% for item in items[:6] %}
+          - **{{ item.title }}** — {{ item.start }}{% if item.location %} · {{ item.location }}{% endif %}
+          {% endfor %}
+          {% else %}
+          No upcoming calendar events are available.
+          {% endif %}
+
+      - type: markdown
+        title: Timers & schedules
+        content: |
+          {% set items = state_attr('sensor.smart_hub_tasks', 'items') or [] %}
+          {% if items %}
+          {% for item in items[:8] %}
+          - **{{ item.title }}** — {{ item.kind }} · {{ item.due_at }}
+          {% endfor %}
+          {% else %}
+          No active hub timers, alarms, reminders, or schedules.
+          {% endif %}
+
+      - type: markdown
+        title: Headlines
+        content: |
+          {% set items = state_attr('sensor.smart_hub_headlines', 'headlines') or [] %}
+          {% if items %}
+          {% for item in items[:8] %}
+          - **{{ item.title }}** — {{ item.source }}
+          {% endfor %}
+          {% else %}
+          No headlines are available.
+          {% endif %}
+
+      - type: markdown
+        title: Sports
+        content: |
+          {% set items = state_attr('sensor.smart_hub_sports', 'events') or [] %}
+          {% if items %}
+          {% for item in items[:8] %}
+          - **{{ item.away_team }}**{% if item.away_score is not none %} {{ item.away_score }}{% endif %}
+            at **{{ item.home_team }}**{% if item.home_score is not none %} {{ item.home_score }}{% endif %}
+            — {{ item.status }}
+          {% endfor %}
+          {% else %}
+          No followed games are available.
+          {% endif %}
+
+      - type: markdown
+        title: Stocks
+        content: |
+          {% set items = state_attr('sensor.smart_hub_market', 'quotes') or [] %}
+          {% if items %}
+          {% for item in items %}
+          - **{{ item.symbol }}** — {{ item.price }} {{ item.currency }} · {{ '%+.2f' | format(item.percent_change or 0) }}%
+          {% endfor %}
+          {% else %}
+          No market quotes are available.
+          {% endif %}
+
+      - type: markdown
+        title: Productivity
+        content: |
+          {% set items = state_attr('sensor.smart_hub_productivity', 'items') or [] %}
+          ## {{ states('sensor.smart_hub_productivity') }}% overall
+          {% if items %}
+          {% for item in items[:12] %}
+          - {% if item.progress == 100 %}✅{% else %}⬜{% endif %} **{{ item.title }}** —
+            {{ item.progress }}% · {{ item.assignee or 'Unassigned' }}
+          {% endfor %}
+          {% else %}
+          No productivity items yet. Use Assist or open Smart Hub to add one.
+          {% endif %}

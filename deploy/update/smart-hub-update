@@ -1,0 +1,230 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+readonly INSTALL_DIR="${SMART_HUB_INSTALL_DIR:-/opt/smart-hub}"
+readonly DATA_DIR="${SMART_HUB_DATA_DIR:-/var/lib/smart-hub}"
+readonly REPOSITORY="${SMART_HUB_REPOSITORY:-https://github.com/atlas-navigate/smart-hub.git}"
+readonly BRANCH="${SMART_HUB_BRANCH:-main}"
+readonly HEALTH_URL="${SMART_HUB_HEALTH_URL:-http://127.0.0.1:8080/api/health}"
+readonly STATUS_FILE="$DATA_DIR/update-status.json"
+readonly REQUEST_FILE="$DATA_DIR/update-request"
+
+log() {
+  printf '[smart-hub updater] %s\n' "$*"
+}
+
+fail() {
+  log "ERROR: $*" >&2
+  if [[ -d "$DATA_DIR" && -w "$DATA_DIR" ]]; then
+    write_status "failed" "$*"
+  fi
+  exit 1
+}
+
+json_escape() {
+  local value="$1"
+  value="${value//\\/\\\\}"
+  value="${value//\"/\\\"}"
+  value="${value//$'\n'/\\n}"
+  printf '%s' "$value"
+}
+
+write_status() {
+  local state="$1"
+  local message="$2"
+  local current_commit="${3:-}"
+  local available_commit="${4:-}"
+  local status_temp
+  status_temp="$(mktemp "$DATA_DIR/.update-status.XXXXXX")"
+  printf '{"state":"%s","message":"%s","checked_at":"%s","current_commit":"%s","available_commit":"%s"}\n' \
+    "$(json_escape "$state")" \
+    "$(json_escape "$message")" \
+    "$(date --iso-8601=seconds)" \
+    "$(json_escape "$current_commit")" \
+    "$(json_escape "$available_commit")" \
+    >"$status_temp"
+  chmod 0644 "$status_temp"
+  chown smart-hub:smart-hub "$status_temp" 2>/dev/null || true
+  mv -f "$status_temp" "$STATUS_FILE"
+}
+
+wait_for_health() {
+  local attempt
+  for attempt in $(seq 1 45); do
+    if curl --noproxy '*' --fail --silent --show-error "$HEALTH_URL" >/dev/null; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+network_retry() {
+  local description="$1"
+  shift
+  local attempt
+  for attempt in 1 2 3; do
+    if "$@"; then
+      return 0
+    fi
+    if ((attempt < 3)); then
+      log "$description failed; retrying ($attempt/3)"
+      sleep $((attempt * 3))
+    fi
+  done
+  return 1
+}
+
+install_release() {
+  local python="$INSTALL_DIR/.venv/bin/python"
+  [[ -x "$python" ]] || python3 -m venv "$INSTALL_DIR/.venv"
+  network_retry "Dependency installation" "$python" -m pip install \
+    --no-cache-dir --upgrade "$INSTALL_DIR"
+  "$python" -m pip check
+  "$python" -m compileall -q "$INSTALL_DIR/smart_hub"
+  SMART_HUB_DATA_DIR="$DATA_DIR" "$python" -c \
+    'from smart_hub.main import create_app; assert create_app().title == "Smart Hub"'
+  bash -n "$INSTALL_DIR/deploy/update/smart-hub-update"
+}
+
+backup_database() {
+  local database="$DATA_DIR/smart-hub.db"
+  [[ -f "$database" ]] || return 0
+  local backup_dir="$DATA_DIR/backups"
+  local backup_file
+  install -d -o root -g smart-hub -m 0750 "$backup_dir"
+  backup_file="$backup_dir/smart-hub-$(date +%Y%m%d-%H%M%S)-${current_commit:0:12}.db"
+  "$INSTALL_DIR/.venv/bin/python" - "$database" "$backup_file" <<'PY'
+import sqlite3
+import sys
+
+source = sqlite3.connect(sys.argv[1])
+destination = sqlite3.connect(sys.argv[2])
+try:
+    source.backup(destination)
+finally:
+    destination.close()
+    source.close()
+PY
+  chown root:smart-hub "$backup_file"
+  chmod 0640 "$backup_file"
+
+  local -a backups=()
+  mapfile -t backups < <(
+    find "$backup_dir" -maxdepth 1 -type f -name 'smart-hub-*.db' -printf '%T@ %p\n' \
+      | sort -rn | cut -d' ' -f2-
+  )
+  local index
+  for ((index = 5; index < ${#backups[@]}; index++)); do
+    rm -f -- "${backups[$index]}"
+  done
+  printf '%s' "$backup_file"
+}
+
+rollback() {
+  local previous_commit="$1"
+  local database_backup="${2:-}"
+  log "Rolling back to ${previous_commit:0:12}"
+  systemctl stop smart-hub.service || true
+  git -C "$INSTALL_DIR" reset --hard "$previous_commit"
+  if [[ -n "$database_backup" && -f "$database_backup" ]]; then
+    rm -f -- "$DATA_DIR/smart-hub.db-wal" "$DATA_DIR/smart-hub.db-shm"
+    install -o smart-hub -g smart-hub -m 0640 \
+      "$database_backup" "$DATA_DIR/smart-hub.db"
+  fi
+  if install_release; then
+    systemctl restart smart-hub.service
+    if wait_for_health; then
+      write_status "rolled_back" "The update failed and the previous release was restored" \
+        "$previous_commit" ""
+      return 0
+    fi
+  fi
+  write_status "failed" "Update and automatic rollback both failed; inspect the service journal" \
+    "$previous_commit" ""
+  return 1
+}
+
+if ((EUID != 0)); then
+  fail "The updater must run as root through smart-hub-update.service"
+fi
+
+[[ "$BRANCH" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ && "$BRANCH" != *..* ]] \
+  || fail "The configured updater branch name is invalid"
+
+case "$REPOSITORY" in
+  *ghp_*|*github_pat_*|*://*@*)
+    fail "Credentials are not allowed in the updater repository URL"
+    ;;
+esac
+if [[ ! "$REPOSITORY" =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$ \
+  && ! "$REPOSITORY" =~ ^git@github\.com:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?$ ]]; then
+  fail "The updater repository must be a credential-free GitHub HTTPS or SSH URL"
+fi
+
+mkdir -p "$DATA_DIR"
+rm -f "$REQUEST_FILE"
+exec 9>/run/lock/smart-hub-update.lock
+if ! flock -n 9; then
+  log "Another update check is already running"
+  exit 0
+fi
+
+[[ -d "$INSTALL_DIR/.git" ]] || fail "$INSTALL_DIR is not a Git checkout"
+[[ -z "$(git -C "$INSTALL_DIR" status --porcelain --untracked-files=no)" ]] \
+  || fail "Tracked files were modified locally; refusing to overwrite them"
+
+configured_remote="$(git -C "$INSTALL_DIR" remote get-url origin)"
+[[ "$configured_remote" == "$REPOSITORY" ]] \
+  || fail "The configured Git remote does not match the trusted updater repository"
+
+export GIT_TERMINAL_PROMPT=0
+export PIP_DISABLE_PIP_VERSION_CHECK=1
+export PIP_NO_INPUT=1
+
+current_commit="$(git -C "$INSTALL_DIR" rev-parse HEAD)"
+write_status "checking" "Checking GitHub for updates" "$current_commit" ""
+log "Checking $BRANCH from GitHub"
+network_retry "GitHub update check" git -c credential.helper= -C "$INSTALL_DIR" fetch \
+  --quiet --prune origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" \
+  || fail "Could not contact GitHub; the running hub was not changed"
+target_commit="$(git -C "$INSTALL_DIR" rev-parse "refs/remotes/origin/$BRANCH")"
+
+if [[ "$current_commit" == "$target_commit" ]]; then
+  write_status "current" "Smart Hub is up to date" "$current_commit" "$target_commit"
+  log "Already current at ${current_commit:0:12}"
+  exit 0
+fi
+
+git -C "$INSTALL_DIR" merge-base --is-ancestor "$current_commit" "$target_commit" \
+  || fail "GitHub history is not a fast-forward; automatic update was refused"
+
+write_status "installing" "Installing an available update" "$current_commit" "$target_commit"
+if ! database_backup="$(backup_database)"; then
+  fail "Could not back up the Smart Hub database; the update was not installed"
+fi
+log "Updating ${current_commit:0:12} to ${target_commit:0:12}"
+if ! git -C "$INSTALL_DIR" checkout --quiet "$BRANCH" \
+  || ! git -C "$INSTALL_DIR" merge --quiet --ff-only "$target_commit" \
+  || ! install_release; then
+  rollback "$current_commit" "$database_backup" || true
+  exit 1
+fi
+
+systemctl restart smart-hub.service
+if ! wait_for_health; then
+  rollback "$current_commit" "$database_backup" || true
+  exit 1
+fi
+
+if [[ -f "$INSTALL_DIR/deploy/update/smart-hub-update" ]]; then
+  updater_temp="$(mktemp /usr/local/sbin/.smart-hub-update.XXXXXX)"
+  install -o root -g root -m 0755 \
+    "$INSTALL_DIR/deploy/update/smart-hub-update" "$updater_temp"
+  mv -f "$updater_temp" /usr/local/sbin/smart-hub-update
+fi
+
+write_status "updated" "Smart Hub was updated successfully" "$target_commit" "$target_commit"
+log "Update complete at ${target_commit:0:12}"

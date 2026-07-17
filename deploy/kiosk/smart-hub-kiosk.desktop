@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Smart Hub Kiosk
+Comment=Open the local Smart Hub dashboard
+Exec=/usr/local/bin/smart-hub-kiosk
+Terminal=false
+X-GNOME-Autostart-enabled=true

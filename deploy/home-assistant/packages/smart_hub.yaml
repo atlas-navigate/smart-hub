@@ -1,0 +1,211 @@
+# Smart Hub voice briefing bridge.
+# Add smart_hub_voice_url to secrets.yaml before restarting Home Assistant.
+
+rest_command:
+  smart_hub_voice_query:
+    url: !secret smart_hub_voice_url
+    method: POST
+    content_type: "application/json"
+    payload: >-
+      {"query": {{ query | to_json }}{% if kind is defined %}, "kind": {{ kind | to_json }}{% endif %}{% if minutes is defined %}, "minutes": {{ minutes | int }}{% endif %}{% if title is defined %}, "title": {{ title | to_json }}{% endif %}{% if todo_action is defined %}, "todo_action": {{ todo_action | to_json }}{% endif %}{% if assignee is defined %}, "assignee": {{ assignee | to_json }}{% endif %}{% if progress is defined %}, "progress": {{ progress | int }}{% endif %}}
+
+intent_script:
+  SmartHubNews:
+    description: Read news headlines from the Smart Hub dashboard data.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "What are the news headlines?"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubWeather:
+    description: Read the weather currently displayed by Smart Hub.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "What is the weather?"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubSports:
+    description: Read scores for teams followed on Smart Hub.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "What are the sports scores?"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubMarket:
+    description: Read the market quotes currently displayed by Smart Hub.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "What are my stock prices?"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubCalendar:
+    description: Read upcoming calendar events shown on Smart Hub.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "What is on my calendar?"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubTasks:
+    description: Read alarms, timers, reminders, and schedules from Smart Hub.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "What timers and reminders are active?"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubProductivity:
+    description: Read the completion and assignments shown in Smart Hub Productivity.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "What is on my hub to-do list?"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubAssigneeTodos:
+    description: Read active Smart Hub to-dos assigned to one person.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "What is {{ assignee }} working on?"
+          assignee: "{{ assignee }}"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubAddTodo:
+    description: Add an item to the Smart Hub productivity list.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "Add {{ todo }} to the hub to-do list"
+          todo_action: "create"
+          title: "{{ todo }}"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubAddAssignedTodo:
+    description: Add and assign an item on the Smart Hub productivity list.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "Add {{ todo }} for {{ assignee }}"
+          todo_action: "create"
+          title: "{{ todo }}"
+          assignee: "{{ assignee }}"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubUpdateTodo:
+    description: Change the completion percentage of a Smart Hub to-do.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "Set {{ todo }} to {{ progress }} percent complete"
+          todo_action: "update"
+          title: "{{ todo }}"
+          progress: "{{ progress }}"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubCompleteTodo:
+    description: Mark a Smart Hub to-do complete.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "Mark {{ todo }} complete"
+          todo_action: "complete"
+          title: "{{ todo }}"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubAssignTodo:
+    description: Assign an existing Smart Hub to-do to a person.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "Assign {{ todo }} to {{ assignee }}"
+          todo_action: "assign"
+          title: "{{ todo }}"
+          assignee: "{{ assignee }}"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubSetTimer:
+    description: Create a timer that appears and rings on the Smart Hub display.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "Create a hub timer"
+          kind: "timer"
+          minutes: "{{ minutes }}"
+          title: "Hub timer"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"
+
+  SmartHubSetReminder:
+    description: Create a reminder that appears on the Smart Hub display.
+    action:
+      - action: rest_command.smart_hub_voice_query
+        data:
+          query: "Create a hub reminder"
+          kind: "reminder"
+          minutes: "{{ minutes }}"
+          title: "{{ reminder }}"
+        response_variable: result
+      - stop: ""
+        response_variable: result
+    speech:
+      text: "{{ action_response.content.speech }}"

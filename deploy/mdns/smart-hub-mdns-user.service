@@ -1,0 +1,12 @@
+[Unit]
+Description=Publish smart-hub.local with mDNS
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/smart-hub/deploy/mdns/publish_mdns.py --port 8080
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
