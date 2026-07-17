@@ -69,7 +69,14 @@ def stop_processes(processes: Sequence[subprocess.Popen[bytes]]) -> None:
             process.wait(timeout=2)
 
 
-def start_publishers(hostname: str, address: str, service_name: str, port: int):
+def start_publishers(
+    hostname: str,
+    address: str,
+    service_name: str,
+    port: int,
+    *,
+    address_only: bool = False,
+):
     address_binary = shutil.which("avahi-publish-address")
     service_binary = shutil.which("avahi-publish-service")
     if not address_binary or not service_binary:
@@ -78,18 +85,22 @@ def start_publishers(hostname: str, address: str, service_name: str, port: int):
     address_process = subprocess.Popen(
         [address_binary, "--no-fail", "--no-reverse", hostname, address]
     )
-    service_process = subprocess.Popen(
-        [
-            service_binary,
-            "--no-fail",
-            f"--host={hostname}",
-            service_name,
-            "_http._tcp",
-            str(port),
-            "path=/",
-        ]
-    )
-    return [address_process, service_process]
+    processes = [address_process]
+    if not address_only:
+        processes.append(
+            subprocess.Popen(
+                [
+                    service_binary,
+                    "--no-fail",
+                    f"--host={hostname}",
+                    service_name,
+                    "_http._tcp",
+                    str(port),
+                    "path=/",
+                ]
+            )
+        )
+    return processes
 
 
 def request_stop(_signal_number: int, _frame: object) -> None:
@@ -103,6 +114,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--service-name", default="Smart Hub")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--check-seconds", type=int, default=10)
+    parser.add_argument(
+        "--address-only",
+        action="store_true",
+        help="Publish only the hostname alias; another process already advertises the service",
+    )
     return parser.parse_args()
 
 
@@ -120,7 +136,11 @@ def main() -> int:
             if address and (address != published_address or publisher_failed or not processes):
                 stop_processes(processes)
                 processes = start_publishers(
-                    args.hostname, address, args.service_name, args.port
+                    args.hostname,
+                    address,
+                    args.service_name,
+                    args.port,
+                    address_only=args.address_only,
                 )
                 published_address = address
             elif not address and published_address:

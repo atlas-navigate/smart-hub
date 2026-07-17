@@ -74,6 +74,7 @@ def test_settings_mask_and_preserve_secrets(tmp_path):
         initial = client.get("/api/settings").json()
         assert initial["home_assistant"]["token"] == ""
         assert initial["home_assistant"]["token_configured"] is False
+        assert initial["home_assistant"]["url"] == "http://127.0.0.1:8123"
 
         saved = client.patch(
             "/api/settings",

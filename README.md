@@ -3,8 +3,9 @@
 A local-first smart display for time, weather, calendars, headlines, sports, stocks,
 assigned productivity lists, alarms, timers, reminders, and Home Assistant automations.
 The runtime is intentionally small: a FastAPI service, SQLite, and a framework-free
-browser UI. It is suitable for a Raspberry Pi 5 with 2 GB RAM and can be developed on
-an NVIDIA Jetson Orin Nano.
+browser UI. The appliance also hosts Home Assistant Container for integrations and
+Voice Preview Edition. A Raspberry Pi 5 with 4 GB RAM is recommended for the combined
+services, and the same build can be developed on an NVIDIA Jetson Orin Nano.
 
 ## What works in this MVP
 
@@ -27,21 +28,23 @@ an NVIDIA Jetson Orin Nano.
 
 ```text
 Voice Preview Edition ──┐
-Phone companion apps ───┼── Home Assistant ── Google Calendar
-Google / iCloud auth ───┘        │            Apple CalDAV
-                                 │ REST API
-                                 ▼
-Touch display ── browser ── Smart Hub service ── SQLite tasks/to-dos/settings
+Phone companion apps ───┼── Home Assistant :8123 ── Google Calendar
+Google / iCloud auth ───┘          │                 Apple CalDAV
+                                   │ loopback REST API
+                                   ▼
+Touch display ── browser ── Smart Hub :8080 ── SQLite tasks/to-dos/settings
                                   ├── Open-Meteo weather
                                   ├── RSS / Atom news
                                   ├── TheSportsDB + NCAA basketball
                                   └── Twelve Data market quotes
+
+                       one Raspberry Pi or Jetson appliance
 ```
 
-Home Assistant is the identity and automation bridge. The display never needs direct
-Google OAuth or an Apple account password. Home Assistant exposes the resulting
-`calendar.*` entities, mobile notification actions, and device services through one
-local API token.
+Home Assistant is the identity and automation bridge and runs on the same appliance by
+default. The display never needs direct Google OAuth or an Apple account password. Home
+Assistant exposes the resulting `calendar.*` entities, mobile notification actions, and
+device services through one local API token.
 
 ## Run on the Jetson
 
@@ -50,14 +53,24 @@ Python 3.10 or newer is required.
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -e '.[dev]'
+deploy/home-assistant/manage start
 .venv/bin/smart-hub
 ```
 
-Open <http://localhost:8080>. After enabling the included mDNS publisher below, other
-devices on the same LAN can use <http://smart-hub.local:8080>.
+The Home Assistant command requires Docker Engine 23 or newer and Docker Compose. Its
+first start downloads the official Home Assistant image and can take several minutes.
+Open Smart Hub at <http://localhost:8080> and Home Assistant at
+<http://localhost:8123>. Complete Home Assistant onboarding promptly, create a long-lived
+access token from your profile, and save that token under **Smart Hub → Settings → Home
+Assistant**. Keep the default Smart Hub integration URL `http://127.0.0.1:8123`.
+
+After enabling the included mDNS publisher below, other devices on the same LAN can use
+<http://smart-hub.local:8080> for Smart Hub and
+<http://homeassistant.local:8123> for Home Assistant.
 
 Runtime-only environment variables are in [.env.example](.env.example). All normal
-configuration is saved from the GUI to `data/smart-hub.db`.
+Smart Hub configuration is saved from the GUI to `data/smart-hub.db`. Development Home
+Assistant configuration is persisted under `data/home-assistant`.
 
 ### Enable `smart-hub.local` on the Jetson
 
@@ -68,23 +81,28 @@ user service assumes this repository is at `~/smart-hub`:
 sudo apt install avahi-daemon avahi-utils
 install -D -m 0644 deploy/mdns/smart-hub-mdns-user.service \
   ~/.config/systemd/user/smart-hub-mdns.service
+install -D -m 0644 deploy/mdns/home-assistant-mdns-user.service \
+  ~/.config/systemd/user/home-assistant-mdns.service
 systemctl --user daemon-reload
-systemctl --user enable --now smart-hub-mdns.service
+systemctl --user enable --now smart-hub-mdns.service home-assistant-mdns.service
 ```
 
-Verify it with `avahi-resolve-host-name -4 smart-hub.local`. mDNS works on the local
-multicast network; VLANs or an isolated Home Assistant host may require an mDNS
-reflector or a reserved IP fallback. The application still uses port `8080`, so keep
-`:8080` in the URL.
+Verify both aliases with `avahi-resolve-host-name -4 smart-hub.local` and
+`avahi-resolve-host-name -4 homeassistant.local`. mDNS works on the local multicast
+network; VLANs or an isolated phone/voice network may require an mDNS reflector or a
+reserved IP fallback. Smart Hub uses port `8080`; Home Assistant uses port `8123`.
 
 ## Connect Home Assistant
 
-1. In Home Assistant, add the **Google Calendar** integration. For Apple Calendar,
+1. Open `http://homeassistant.local:8123` (or the appliance's numeric LAN IP on port
+   `8123`) and complete Home Assistant onboarding.
+2. In Home Assistant, add the **Google Calendar** integration. For Apple Calendar,
    add **CalDAV** with `https://caldav.icloud.com` and an Apple app-specific password.
-2. Open your Home Assistant profile and create a long-lived access token.
-3. In Smart Hub, open **Settings → Home Assistant**, enter the local URL and token,
+3. Open your Home Assistant profile and create a long-lived access token.
+4. In Smart Hub, open **Settings → Home Assistant**, keep the local URL
+   `http://127.0.0.1:8123`, enter the token,
    then choose **Save & test connection**.
-4. Choose **Discover entities** and select the calendar and phone notification
+5. Choose **Discover entities** and select the calendar and phone notification
    actions you want. Save again.
 
 The token is stored locally in SQLite. The settings API only reports whether a token
@@ -97,25 +115,26 @@ built-in Assist pipeline. The included custom intents make Home Assistant call S
 Hub for its answer, so a spoken headline, score, or stock quote is based on the same
 cached data shown on screen. See the complete [Voice Preview Edition setup guide](docs/home-assistant-voice.md).
 
-1. Copy [smart_hub.yaml](deploy/home-assistant/packages/smart_hub.yaml) to
-   `/config/packages/smart_hub.yaml` in Home Assistant.
-2. Copy [smart_hub.yaml](deploy/home-assistant/custom_sentences/en/smart_hub.yaml) to
-   `/config/custom_sentences/en/smart_hub.yaml`.
-3. Add this to `/config/secrets.yaml`:
+The managed container bootstraps the package, custom sentences, dashboard, and secret
+automatically. The generated `/config/secrets.yaml` entry uses loopback because both
+services share the appliance network:
 
-   ```yaml
-   smart_hub_voice_url: "http://smart-hub.local:8080/api/voice/query"
-   ```
+```yaml
+smart_hub_voice_url: "http://127.0.0.1:8080/api/voice/query"
+```
 
-4. If packages are not already enabled, add this beneath `homeassistant:` in
-   `configuration.yaml`:
+For an existing or external Home Assistant configuration, copy
+[the package](deploy/home-assistant/packages/smart_hub.yaml) and
+[custom sentences](deploy/home-assistant/custom_sentences/en/smart_hub.yaml) manually.
+If packages are not already enabled, add this beneath `homeassistant:` in
+`configuration.yaml`:
 
    ```yaml
    homeassistant:
      packages: !include_dir_named packages
    ```
 
-5. Check the configuration and restart Home Assistant. Test phrases under
+Check the configuration and restart Home Assistant. Test phrases under
    **Developer tools → Assist** before trying the Voice Preview Edition.
 
 Normal Home Assistant voice control and timers continue to use its native Assist
@@ -156,11 +175,12 @@ when you hide or resize a module on the physical display.
 
 ## Raspberry Pi 5 deployment
 
-Use 64-bit Raspberry Pi OS with Desktop. A 2 GB device should run the dashboard and
-Chromium comfortably, but it is not a good host for a general local speech model or
-LLM. Keep Home Assistant and heavy voice inference on another machine, or use Home
-Assistant Cloud. The Voice Preview Edition itself connects to Home Assistant, not
-directly to this display.
+Use 64-bit Raspberry Pi OS with Desktop. Because the appliance now runs Chromium,
+Smart Hub, and Home Assistant together, a Raspberry Pi 5 with 4 GB RAM is recommended.
+A 2 GB model is the practical minimum when speech processing uses Home Assistant Cloud;
+it is not suitable for a general local speech model or LLM. Voice Preview Edition
+connects to the Home Assistant server hosted on this appliance, and Home Assistant
+forwards Smart Hub-specific intents over loopback.
 
 After the repository has been pushed to GitHub, install it on the Pi with:
 
@@ -175,13 +195,17 @@ The installer is repeatable and performs the complete appliance setup:
 - Installs Python, build tools, Chromium, Avahi/mDNS, Git, and required system packages.
 - Creates a locked-down `smart-hub` service account, `/opt/smart-hub` checkout,
   isolated Python environment, and persistent `/var/lib/smart-hub` data directory.
-- Installs and enables the dashboard, `smart-hub.local`, kiosk autostart, updater,
-  timer, and manual-update trigger services.
-- Validates Python imports and systemd units, then waits for the live health endpoint.
+- Installs a supported Docker Engine when needed, runs the official Home Assistant
+  Container with persistent configuration in `/var/lib/home-assistant`, and bootstraps
+  the Smart Hub voice package.
+- Installs and enables Home Assistant, the dashboard, `smart-hub.local`, kiosk
+  autostart, updater, timer, and manual-update trigger services.
+- Validates Python imports and systemd units, then waits for both live health endpoints.
 
 Use `sudo ./install.sh --no-kiosk` for Raspberry Pi OS Lite, or
 `sudo ./install.sh --kiosk-user USER` when the desktop account is not the account that
-invoked `sudo`. Run `./install.sh --help` for all options.
+invoked `sudo`. Use `--no-home-assistant` only when deliberately connecting to an
+external Home Assistant server. Run `./install.sh --help` for all options.
 
 ### Software updates
 

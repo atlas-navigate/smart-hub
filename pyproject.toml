@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "smart-hub"
 version = "0.1.0"
-description = "A local-first smart display and Home Assistant companion for Raspberry Pi."
+description = "An appliance-hosted smart display and Home Assistant server for Raspberry Pi."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

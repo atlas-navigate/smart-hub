@@ -1,0 +1,23 @@
+[Unit]
+Description=Publish homeassistant.local for the Smart Hub appliance
+After=network-online.target avahi-daemon.service smart-hub-home-assistant.service
+Wants=network-online.target avahi-daemon.service
+
+[Service]
+Type=simple
+User=smart-hub
+Group=smart-hub
+ExecStart=/usr/bin/python3 /opt/smart-hub/deploy/mdns/publish_mdns.py --hostname homeassistant.local --port 8123 --address-only
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

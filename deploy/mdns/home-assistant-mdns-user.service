@@ -1,0 +1,13 @@
+[Unit]
+Description=Publish homeassistant.local for local Smart Hub development
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/smart-hub/deploy/mdns/publish_mdns.py --hostname homeassistant.local --port 8123 --address-only
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

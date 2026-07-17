@@ -383,7 +383,7 @@
               <div class="section-intro"><h3>Your integration bridge</h3><p>Home Assistant supplies Google and Apple calendars, phone notifications, device actions, and Voice Preview Edition connectivity.</p></div>
               <div class="info-banner"><strong>Token stays local.</strong><span>It is stored only in the hub's SQLite database and is never returned to the browser after saving.</span></div>
               <div class="settings-form-grid">
-                <label class="field full-field"><span>Home Assistant URL</span><input name="ha_url" placeholder="http://homeassistant.local:8123" /></label>
+                <label class="field full-field"><span>Home Assistant URL</span><input name="ha_url" placeholder="http://127.0.0.1:8123" /><small>For the all-in-one appliance, keep the local address shown here. Use another URL only when Home Assistant runs on a different machine.</small></label>
                 <label class="field full-field"><span>Long-lived access token</span><input name="ha_token" type="password" autocomplete="new-password" placeholder="Paste a new token to replace the saved one" /></label>
               </div>
               <div class="connection-actions">

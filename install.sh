@@ -8,6 +8,8 @@ readonly SERVICE_USER="smart-hub"
 readonly INSTALL_DIR="/opt/smart-hub"
 readonly DATA_DIR="/var/lib/smart-hub"
 readonly CONFIG_DIR="/etc/smart-hub"
+readonly HA_CONFIG_DIR="${SMART_HUB_HA_CONFIG_DIR:-/var/lib/home-assistant}"
+readonly HA_IMAGE="${SMART_HUB_HA_IMAGE:-ghcr.io/home-assistant/home-assistant:stable}"
 readonly DEFAULT_REPOSITORY="https://github.com/atlas-navigate/smart-hub.git"
 readonly DEFAULT_BRANCH="main"
 
@@ -15,6 +17,7 @@ repository="${SMART_HUB_REPOSITORY:-$DEFAULT_REPOSITORY}"
 branch="${SMART_HUB_BRANCH:-$DEFAULT_BRANCH}"
 kiosk_mode="auto"
 kiosk_user="${SMART_HUB_KIOSK_USER:-${SUDO_USER:-}}"
+home_assistant_enabled="true"
 
 log() {
   printf '[smart-hub installer] %s\n' "$*"
@@ -37,6 +40,7 @@ Options:
   --branch NAME        Branch followed by the updater (default: main)
   --kiosk-user USER    Install desktop autostart for USER
   --no-kiosk           Do not install Chromium or desktop autostart
+  --no-home-assistant  Use an external Home Assistant server instead of hosting one
   -h, --help           Show this help
 
 The repository must be readable without a PAT. For a private repository, use a
@@ -67,6 +71,10 @@ while (($#)); do
       kiosk_mode="disabled"
       shift
       ;;
+    --no-home-assistant)
+      home_assistant_enabled="false"
+      shift
+      ;;
     -h|--help)
       usage
       exit 0
@@ -95,6 +103,8 @@ fi
 
 command -v apt-get >/dev/null || fail "This installer requires Raspberry Pi OS or Debian"
 command -v systemctl >/dev/null || fail "This installer requires systemd"
+[[ "$HA_CONFIG_DIR" = /* && "$HA_CONFIG_DIR" != "/" ]] \
+  || fail "SMART_HUB_HA_CONFIG_DIR must be a specific absolute path"
 
 if [[ "$kiosk_mode" == "auto" ]]; then
   if [[ -n "$kiosk_user" && "$kiosk_user" != "root" ]]; then
@@ -146,6 +156,77 @@ network_retry() {
   return 1
 }
 
+ensure_docker_engine() {
+  if command -v docker >/dev/null; then
+    systemctl enable --now docker.service
+    local existing_version
+    existing_version="$(docker version --format '{{.Server.Version}}')" \
+      || fail "Docker is installed but its service is unavailable"
+    local existing_major="${existing_version%%.*}"
+    [[ "$existing_major" =~ ^[0-9]+$ ]] || fail "Could not parse Docker version"
+    ((existing_major >= 23)) \
+      || fail "Home Assistant requires Docker Engine 23 or newer (found $existing_version)"
+    docker compose version >/dev/null \
+      || fail "Home Assistant requires the Docker Compose plugin"
+    log "Using Docker Engine $existing_version"
+    return
+  fi
+
+  local distribution_id version_codename repository_family architecture
+  distribution_id="$(. /etc/os-release && printf '%s' "$ID")"
+  version_codename="$(. /etc/os-release && printf '%s' "$VERSION_CODENAME")"
+  architecture="$(dpkg --print-architecture)"
+  case "$distribution_id" in
+    ubuntu)
+      repository_family="ubuntu"
+      ;;
+    debian|raspbian)
+      repository_family="debian"
+      ;;
+    *)
+      fail "Automatic Docker installation supports Ubuntu, Debian, and 64-bit Raspberry Pi OS"
+      ;;
+  esac
+
+  log "Installing Docker Engine from Docker's signed $repository_family repository"
+  install -d -o root -g root -m 0755 /etc/apt/keyrings
+  local key_temp sources_temp
+  key_temp="$(mktemp)"
+  network_retry "Docker signing-key download" curl --fail --silent --show-error --location \
+    "https://download.docker.com/linux/$repository_family/gpg" --output "$key_temp"
+  install -o root -g root -m 0644 "$key_temp" /etc/apt/keyrings/docker.asc
+  rm -f "$key_temp"
+
+  sources_temp="$(mktemp)"
+  printf '%s\n' \
+    'Types: deb' \
+    "URIs: https://download.docker.com/linux/$repository_family" \
+    "Suites: $version_codename" \
+    'Components: stable' \
+    "Architectures: $architecture" \
+    'Signed-By: /etc/apt/keyrings/docker.asc' \
+    >"$sources_temp"
+  install -o root -g root -m 0644 "$sources_temp" /etc/apt/sources.list.d/docker.sources
+  rm -f "$sources_temp"
+
+  apt_retry update
+  apt_retry install -y --no-install-recommends \
+    containerd.io \
+    docker-buildx-plugin \
+    docker-ce \
+    docker-ce-cli \
+    docker-compose-plugin
+  systemctl enable --now docker.service
+
+  local installed_version installed_major
+  installed_version="$(docker version --format '{{.Server.Version}}')" \
+    || fail "Docker Engine did not start"
+  installed_major="${installed_version%%.*}"
+  [[ "$installed_major" =~ ^[0-9]+$ ]] && ((installed_major >= 23)) \
+    || fail "Home Assistant requires Docker Engine 23 or newer"
+  docker compose version >/dev/null || fail "The Docker Compose plugin did not install"
+}
+
 log "Installing operating-system dependencies"
 apt_retry update
 apt_retry install -y --no-install-recommends \
@@ -163,6 +244,10 @@ apt_retry install -y --no-install-recommends \
   python3-dev \
   python3-pip \
   python3-venv
+
+if [[ "$home_assistant_enabled" == "true" ]]; then
+  ensure_docker_engine
+fi
 
 if [[ "$kiosk_mode" == "enabled" ]]; then
   if ! command -v chromium >/dev/null && ! command -v chromium-browser >/dev/null; then
@@ -200,6 +285,9 @@ fi
 install -d -o root -g root -m 0755 "$INSTALL_DIR" "$CONFIG_DIR"
 install -d -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0750 "$DATA_DIR"
 chown -R "$SERVICE_USER:$SERVICE_USER" "$DATA_DIR"
+if [[ "$home_assistant_enabled" == "true" ]]; then
+  install -d -o root -g root -m 0750 "$HA_CONFIG_DIR"
+fi
 
 log "Downloading $repository ($branch)"
 if [[ -d "$INSTALL_DIR/.git" ]]; then
@@ -273,29 +361,56 @@ printf '%s\n' \
 install -o root -g root -m 0640 "$updater_temp" "$CONFIG_DIR/updater.env"
 rm -f "$updater_temp"
 
-log "Installing system services and the 15-minute updater"
+if [[ "$home_assistant_enabled" == "true" ]]; then
+  host_timezone="$(sed -n '1p' /etc/timezone 2>/dev/null || true)"
+  host_timezone="${host_timezone:-UTC}"
+  [[ "$host_timezone" =~ ^[A-Za-z0-9._+-]+(/[A-Za-z0-9._+-]+)*$ ]] \
+    || fail "The host timezone is not a valid IANA timezone"
+  home_assistant_env_temp="$(mktemp)"
+  printf '%s\n' \
+    "SMART_HUB_HA_CONFIG_DIR=$HA_CONFIG_DIR" \
+    "SMART_HUB_HA_IMAGE=$HA_IMAGE" \
+    "SMART_HUB_TIMEZONE=$host_timezone" \
+    >"$home_assistant_env_temp"
+  install -o root -g root -m 0640 \
+    "$home_assistant_env_temp" "$CONFIG_DIR/home-assistant.env"
+  rm -f "$home_assistant_env_temp"
+  network_retry "Home Assistant image download" docker compose \
+    --env-file "$CONFIG_DIR/home-assistant.env" \
+    -f "$INSTALL_DIR/deploy/home-assistant/compose.yaml" pull
+fi
+
+log "Installing appliance services and the 15-minute Smart Hub updater"
 bash -n "$INSTALL_DIR/deploy/update/smart-hub-update"
 bash -n "$INSTALL_DIR/deploy/kiosk/start-smart-hub-kiosk"
+bash -n "$INSTALL_DIR/deploy/home-assistant/manage"
 install -o root -g root -m 0755 \
   "$INSTALL_DIR/deploy/update/smart-hub-update" /usr/local/sbin/smart-hub-update
 install -o root -g root -m 0755 \
   "$INSTALL_DIR/deploy/kiosk/start-smart-hub-kiosk" /usr/local/bin/smart-hub-kiosk
-for unit in \
-  smart-hub.service \
-  smart-hub-mdns.service \
-  smart-hub-update.service \
-  smart-hub-update.timer \
-  smart-hub-update.path; do
+units=(
+  smart-hub.service
+  smart-hub-mdns.service
+  smart-hub-update.service
+  smart-hub-update.timer
+  smart-hub-update.path
+)
+if [[ "$home_assistant_enabled" == "true" ]]; then
+  units+=(
+    smart-hub-home-assistant.service
+    smart-hub-home-assistant-mdns.service
+  )
+fi
+for unit in "${units[@]}"; do
   install -o root -g root -m 0644 \
     "$INSTALL_DIR/deploy/systemd/$unit" "/etc/systemd/system/$unit"
 done
 
-systemd-analyze verify \
-  /etc/systemd/system/smart-hub.service \
-  /etc/systemd/system/smart-hub-mdns.service \
-  /etc/systemd/system/smart-hub-update.service \
-  /etc/systemd/system/smart-hub-update.timer \
-  /etc/systemd/system/smart-hub-update.path
+unit_paths=()
+for unit in "${units[@]}"; do
+  unit_paths+=("/etc/systemd/system/$unit")
+done
+systemd-analyze verify "${unit_paths[@]}"
 
 if [[ "$kiosk_mode" == "enabled" ]]; then
   kiosk_home="$(getent passwd "$kiosk_user" | cut -d: -f6)"
@@ -311,8 +426,16 @@ systemctl daemon-reload
 systemctl enable --now avahi-daemon.service
 systemctl enable smart-hub.service smart-hub-mdns.service \
   smart-hub-update.timer smart-hub-update.path
+if [[ "$home_assistant_enabled" == "true" ]]; then
+  systemctl enable smart-hub-home-assistant.service smart-hub-home-assistant-mdns.service
+fi
 systemctl restart smart-hub.service
 systemctl restart smart-hub-mdns.service
+if [[ "$home_assistant_enabled" == "true" ]]; then
+  log "Downloading and starting Home Assistant"
+  systemctl restart smart-hub-home-assistant.service
+  systemctl restart smart-hub-home-assistant-mdns.service
+fi
 systemctl start smart-hub-update.timer smart-hub-update.path
 
 log "Waiting for Smart Hub to become healthy"
@@ -331,7 +454,30 @@ if [[ "$healthy" != "true" ]]; then
   fail "The service did not pass its health check"
 fi
 
+if [[ "$home_assistant_enabled" == "true" ]]; then
+  log "Waiting for Home Assistant to become healthy"
+  home_assistant_healthy="false"
+  for _attempt in $(seq 1 180); do
+    if curl --noproxy '*' --fail --silent --show-error \
+      http://127.0.0.1:8123/manifest.json >/dev/null; then
+      home_assistant_healthy="true"
+      break
+    fi
+    sleep 1
+  done
+  if [[ "$home_assistant_healthy" != "true" ]]; then
+    journalctl -u smart-hub-home-assistant.service -n 80 --no-pager >&2 || true
+    docker compose --env-file "$CONFIG_DIR/home-assistant.env" \
+      -f "$INSTALL_DIR/deploy/home-assistant/compose.yaml" logs --tail 80 >&2 || true
+    fail "Home Assistant did not pass its health check"
+  fi
+fi
+
 log "Installation complete"
 log "Dashboard: http://smart-hub.local:8080"
+if [[ "$home_assistant_enabled" == "true" ]]; then
+  log "Home Assistant: http://homeassistant.local:8123"
+  log "Complete Home Assistant onboarding promptly, then pair Voice Preview Edition"
+fi
 log "Automatic updates: every 15 minutes from $branch"
 log "Manual update: Settings -> Software, or sudo systemctl start smart-hub-update.service"

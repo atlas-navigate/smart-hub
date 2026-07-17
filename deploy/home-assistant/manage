@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+readonly SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+readonly REPOSITORY_DIR="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+readonly COMPOSE_FILE="$SCRIPT_DIR/compose.yaml"
+
+export SMART_HUB_HA_CONFIG_DIR="${SMART_HUB_HA_CONFIG_DIR:-$REPOSITORY_DIR/data/home-assistant}"
+export SMART_HUB_HA_IMAGE="${SMART_HUB_HA_IMAGE:-ghcr.io/home-assistant/home-assistant:stable}"
+if [[ -z "${SMART_HUB_TIMEZONE:-}" ]]; then
+  SMART_HUB_TIMEZONE="$(sed -n '1p' /etc/timezone 2>/dev/null || true)"
+  export SMART_HUB_TIMEZONE="${SMART_HUB_TIMEZONE:-UTC}"
+fi
+
+usage() {
+  printf '%s\n' \
+    'Usage: deploy/home-assistant/manage COMMAND' \
+    '' \
+    'Commands:' \
+    '  start      Bootstrap configuration and start Home Assistant' \
+    '  stop       Stop Home Assistant without removing its data' \
+    '  restart    Bootstrap configuration and restart Home Assistant' \
+    '  update     Pull the stable image and recreate Home Assistant' \
+    '  status     Show the container status' \
+    '  logs       Follow Home Assistant logs'
+}
+
+compose() {
+  docker compose -f "$COMPOSE_FILE" "$@"
+}
+
+bootstrap() {
+  python3 "$SCRIPT_DIR/bootstrap_config.py" \
+    --config-dir "$SMART_HUB_HA_CONFIG_DIR" \
+    --smart-hub-url "http://127.0.0.1:8080/api/voice/query"
+}
+
+command_name="${1:-}"
+case "$command_name" in
+  start)
+    bootstrap
+    compose up -d --no-build --wait --wait-timeout 300
+    ;;
+  stop)
+    compose stop
+    ;;
+  restart)
+    bootstrap
+    compose restart
+    compose up -d --no-build --wait --wait-timeout 300
+    ;;
+  update)
+    bootstrap
+    compose pull
+    compose up -d --no-build --wait --wait-timeout 300
+    ;;
+  status)
+    compose ps
+    ;;
+  logs)
+    compose logs --follow --tail 100
+    ;;
+  -h|--help|help)
+    usage
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

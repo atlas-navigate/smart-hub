@@ -1,0 +1,27 @@
+services:
+  homeassistant:
+    container_name: homeassistant
+    image: "${SMART_HUB_HA_IMAGE:-ghcr.io/home-assistant/home-assistant:stable}"
+    privileged: true
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      TZ: "${SMART_HUB_TIMEZONE:-UTC}"
+    volumes:
+      - "${SMART_HUB_HA_CONFIG_DIR:?Set SMART_HUB_HA_CONFIG_DIR}:/config"
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+    labels:
+      com.atlas-navigate.smart-hub.component: home-assistant
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8123/manifest.json', timeout=5)
+      interval: 10s
+      timeout: 6s
+      retries: 30
+      start_period: 30s

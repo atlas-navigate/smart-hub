@@ -82,7 +82,7 @@ class DisplaySettings(BaseModel):
 
 
 class HomeAssistantSettings(BaseModel):
-    url: str = "http://homeassistant.local:8123"
+    url: str = "http://127.0.0.1:8123"
     token: str = ""
     calendar_entities: list[str] = Field(default_factory=list)
     notify_services: list[str] = Field(default_factory=list)
